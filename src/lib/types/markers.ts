@@ -2,6 +2,14 @@
 
 export type MarkerPoint = { x: number; y: number };
 
+/** Id prefix for optimistic markers shown before the server record exists. */
+export const LOCAL_MARKER_PREFIX = 'local-';
+
+/** True while a marker is only painted locally (create still in flight). */
+export function isLocalMarkerId(id: string): boolean {
+	return id.startsWith(LOCAL_MARKER_PREFIX);
+}
+
 export type MarkerRecord = {
 	id: string;
 	/** Floor number (basemap_floor key). */

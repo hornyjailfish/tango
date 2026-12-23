@@ -18,7 +18,7 @@
 		type MarkerRecord,
 		type MarkerViewRecord
 	} from '#lib/markers.remote.js';
-	import type { EmbeddingQueueStatus } from '#lib/types/markers.js';
+	import { isLocalMarkerId, type EmbeddingQueueStatus } from '#lib/types/markers.js';
 	import { cn } from '#lib/utils.js';
 	import {
 		cancelMoveMarker,
@@ -38,7 +38,10 @@
 		done: 'ring-2 ring-emerald-500'
 	};
 
-	function queueRingClass(status: EmbeddingQueueStatus | null | undefined, isTemp: boolean): string {
+	function queueRingClass(
+		status: EmbeddingQueueStatus | null | undefined,
+		isTemp: boolean
+	): string {
 		if (isTemp) return QUEUE_RING.pending;
 		return QUEUE_RING[status ?? 'pending'];
 	}
@@ -69,6 +72,8 @@
 	/** Stable id only — viewCount/label bumps must not re-fetch views. */
 	const markerId = $derived(view.selection?.kind === 'marker' ? view.selection.id : null);
 	const sel = $derived(view.selection?.kind === 'marker' ? view.selection : null);
+	/** True while the selection is an optimistic marker (create still in flight). */
+	const localSel = $derived(sel !== null && isLocalMarkerId(sel.id));
 
 	let open = $state(false);
 	let views = $state.raw<MarkerViewRecord[]>([]);
@@ -107,9 +112,12 @@
 
 	$effect(() => {
 		const id = markerId;
-		if (!id) {
+		// Optimistic (local) markers have no server record yet — the swap to the
+		// real id re-runs this effect and loads views then.
+		if (!id || isLocalMarkerId(id)) {
 			views = [];
 			revokePreviews();
+			loadingViews = false;
 			return;
 		}
 		let cancelled = false;
@@ -185,7 +193,7 @@
 	}
 
 	async function saveLabel(): Promise<void> {
-		if (!sel) return;
+		if (!sel || localSel) return;
 		saving = true;
 		error = null;
 		try {
@@ -242,7 +250,7 @@
 	}
 
 	async function onUpload(files: FileList | null): Promise<void> {
-		if (!sel || !files?.length) return;
+		if (!sel || localSel || !files?.length) return;
 		const markerKey = sel.id;
 		const fileList = Array.from(files);
 		uploading = true;
@@ -273,17 +281,14 @@
 
 		const failures: string[] = [];
 		let next = 0;
-		const workers = Array.from(
-			{ length: Math.min(UPLOAD_CONCURRENCY, jobs.length) },
-			async () => {
-				while (next < jobs.length) {
-					const job = jobs[next++]!;
-					const errMsg = await uploadOneView(markerKey, job.file, job.tempId, job.preview);
-					if (errMsg) failures.push(`${job.file.name}: ${errMsg}`);
-					uploadDone += 1;
-				}
+		const workers = Array.from({ length: Math.min(UPLOAD_CONCURRENCY, jobs.length) }, async () => {
+			while (next < jobs.length) {
+				const job = jobs[next++]!;
+				const errMsg = await uploadOneView(markerKey, job.file, job.tempId, job.preview);
+				if (errMsg) failures.push(`${job.file.name}: ${errMsg}`);
+				uploadDone += 1;
 			}
-		);
+		});
 		await Promise.all(workers);
 
 		const settled = views.filter((v) => !v.id.startsWith('temp-'));
@@ -303,7 +308,7 @@
 	}
 
 	async function onDeleteView(viewId: string): Promise<void> {
-		if (!sel) return;
+		if (!sel || localSel) return;
 		const markerKey = sel.id;
 		error = null;
 		const prev = views;
@@ -321,7 +326,7 @@
 	}
 
 	async function onDeleteMarker(): Promise<void> {
-		if (!sel) return;
+		if (!sel || localSel) return;
 		if (!confirm('Delete this marker and all its views?')) return;
 		error = null;
 		const id = sel.id;
@@ -339,7 +344,7 @@
 	const movingThis = $derived(sel !== null && view.moveMarkerId === sel.id);
 
 	function onToggleMove(): void {
-		if (!sel) return;
+		if (!sel || localSel) return;
 		if (movingThis) cancelMoveMarker();
 		else startMoveMarker(sel.id);
 	}
@@ -403,14 +408,22 @@
 						<Input
 							bind:value={labelDraft}
 							placeholder="Optional label"
+							disabled={localSel}
 							onkeydown={(e) => {
 								if (e.key === 'Enter') void saveLabel();
 							}}
 						/>
-						<Button variant="outline" onclick={() => void saveLabel()} disabled={saving}>
+						<Button
+							variant="outline"
+							onclick={() => void saveLabel()}
+							disabled={saving || localSel}
+						>
 							{saving ? '…' : 'Save'}
 						</Button>
 					</div>
+					{#if localSel}
+						<p class="text-xs text-muted-foreground">Saving marker…</p>
+					{/if}
 				</div>
 
 				<div class="space-y-1 text-xs text-muted-foreground">
@@ -428,13 +441,11 @@
 
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-2">
-						<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-							Views
-						</p>
+						<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Views</p>
 						<Button
 							size="sm"
 							variant="outline"
-							disabled={uploading}
+							disabled={uploading || localSel}
 							onclick={() => fileInput?.click()}
 							title="Add one or more photos"
 						>
@@ -496,11 +507,7 @@
 										: `Queue: ${queueLabel(status, isTemp)}`}
 								>
 									{#if v.imageUrl}
-										<img
-											src={v.imageUrl}
-											alt=""
-											class="aspect-square w-full object-cover"
-										/>
+										<img src={v.imageUrl} alt="" class="aspect-square w-full object-cover" />
 									{:else}
 										<div
 											class="flex aspect-square items-center justify-center text-xs text-muted-foreground"
@@ -561,6 +568,7 @@
 							class="flex-1"
 							onclick={onToggleMove}
 							aria-pressed={movingThis}
+							disabled={localSel}
 							title={movingThis ? 'Cancel move' : 'Move marker on the map'}
 						>
 							<MoveIcon class="size-4" />
@@ -570,6 +578,7 @@
 							variant="destructive"
 							class="flex-1"
 							onclick={() => void onDeleteMarker()}
+							disabled={localSel}
 						>
 							<TrashIcon class="size-4" />
 							Delete

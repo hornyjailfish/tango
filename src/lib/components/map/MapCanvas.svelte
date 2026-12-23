@@ -22,9 +22,11 @@
 		selectMarker,
 		setMarkers,
 		upsertMarker,
+		removeMarkerLocal,
 		togglePlaceMarkerMode
 	} from '#lib/state/map.svelte.js';
 	import { listMarkers, patchMarker, placeMarker } from '#lib/markers.remote.js';
+	import { LOCAL_MARKER_PREFIX, type MarkerRecord } from '#lib/types/markers.js';
 
 	let {
 		floorData,
@@ -172,8 +174,12 @@
 		};
 	}
 
-	function markerBounds(x: number, y: number): { x: number; y: number; width: number; height: number } {
-		return { x: x - 24, y: y - 40, width: 48, height: 48 };
+	function markerBounds(
+		x: number,
+		y: number
+	): { x: number; y: number; width: number; height: number } {
+		// Centered on the placement point (the puck is centered on it too).
+		return { x: x - 24, y: y - 24, width: 48, height: 48 };
 	}
 
 	function fitToSelection(id: string | null | undefined, smooth = true): boolean {
@@ -213,19 +219,28 @@
 		return true;
 	}
 
-	function screenToWorld(
-		world: Container,
+	/**
+	 * CSS viewport coords → Pixi screen px. Normalizes the render-size vs layout-size
+	 * mismatch (renderer is sized from integer clientWidth/Height while the canvas is
+	 * stretched to the fractional layout box) so pointer math is exact.
+	 */
+	function viewportToScreen(
+		app: Application,
 		canvas: HTMLCanvasElement,
 		clientX: number,
 		clientY: number
 	): { x: number; y: number } {
 		const rect = canvas.getBoundingClientRect();
-		const mx = clientX - rect.left;
-		const my = clientY - rect.top;
+		const kx = rect.width > 0 ? app.screen.width / rect.width : 1;
+		const ky = rect.height > 0 ? app.screen.height / rect.height : 1;
+		return { x: (clientX - rect.left) * kx, y: (clientY - rect.top) * ky };
+	}
+
+	function screenToWorld(world: Container, sx: number, sy: number): { x: number; y: number } {
 		const scale = world.scale.x || 1;
 		return {
-			x: (mx - world.position.x) / scale,
-			y: (my - world.position.y) / scale
+			x: (sx - world.position.x) / scale,
+			y: (sy - world.position.y) / scale
 		};
 	}
 
@@ -244,16 +259,48 @@
 	async function placeAt(floor: number, x: number, y: number): Promise<void> {
 		if (placing || moving) return;
 		placing = true;
+		const tempId = `${LOCAL_MARKER_PREFIX}${crypto.randomUUID()}`;
+		const temp: MarkerRecord = {
+			id: tempId,
+			floor,
+			zoneId: null,
+			x,
+			y,
+			label: null,
+			createdAt: null,
+			updatedAt: null,
+			viewCount: 0
+		};
+		// Optimistic: paint the pin and open the panel instantly; the real record
+		// swaps in below once the create lands.
+		upsertMarker(temp);
+		togglePlaceMarkerMode(false);
+		layers.markers = true;
+		select(
+			{
+				kind: 'marker',
+				id: tempId,
+				name: 'New marker',
+				floor,
+				x,
+				y,
+				viewCount: 0,
+				label: null
+			},
+			{ fit: false }
+		);
 		try {
 			const marker = await placeMarker({ floor, x, y, label: null });
-			// Paint immediately from the command result — don't wait on list refetch.
-			upsertMarker(marker);
-			togglePlaceMarkerMode(false);
-			selectMarker(marker);
+			if (view.floor === floor) upsertMarker(marker);
+			if (view.selection?.kind === 'marker' && view.selection.id === tempId) {
+				selectMarker(marker, { fit: false });
+			}
+			removeMarkerLocal(tempId);
 			// Background reconcile with server list (cache-busted).
 			void refreshMarkers(floor);
 		} catch (err) {
 			console.error('Failed to place marker', err);
+			removeMarkerLocal(tempId);
 		} finally {
 			placing = false;
 		}
@@ -326,7 +373,8 @@
 			canvas.tabIndex = 0;
 			canvas.setAttribute('aria-label', 'Mall basemap');
 			canvas.style.touchAction = 'none';
-			canvas.style.cursor = 'grab';
+			// Untracked read at creation: reflect the current mode immediately.
+			canvas.style.cursor = view.placeMarkerMode || view.moveMarkerId ? 'crosshair' : 'grab';
 
 			worldHost = new Container();
 			worldHost.sortableChildren = true;
@@ -378,10 +426,17 @@
 
 			void refreshMarkers(floor.number);
 
+			// Press anchor: placement/move snaps to where the user aimed, not where the
+			// pointer happened to land on release (also immune to map slide mid-press).
+			let downAt = { x: 0, y: 0 };
+
 			const onPointerDown = (ev: PointerEvent) => {
 				dragMoved = false;
 				panning = false;
+				downAt = { x: ev.clientX, y: ev.clientY };
 				panLast = { x: ev.clientX, y: ev.clientY };
+				// User interaction owns the view — stop any in-flight fit animation.
+				cancelFitAnim();
 				canvas.setPointerCapture?.(ev.pointerId);
 			};
 
@@ -426,19 +481,17 @@
 			};
 
 			const onPointerUp = (ev: PointerEvent) => {
-				if (!dragMoved && ev.button === 0 && app && worldHost) {
+				if (ev.type === 'pointerup' && !dragMoved && ev.button === 0 && app && worldHost) {
+					const sx = viewportToScreen(app, canvas, downAt.x, downAt.y);
 					const moveId = view.moveMarkerId;
 					if (moveId) {
-						const pt = screenToWorld(worldHost, canvas, ev.clientX, ev.clientY);
+						const pt = screenToWorld(worldHost, sx.x, sx.y);
 						void moveTo(moveId, floor.number, pt.x, pt.y);
 					} else if (view.placeMarkerMode) {
-						const pt = screenToWorld(worldHost, canvas, ev.clientX, ev.clientY);
+						const pt = screenToWorld(worldHost, sx.x, sx.y);
 						void placeAt(floor.number, pt.x, pt.y);
 					} else {
-						const rect = canvas.getBoundingClientRect();
-						const cssX = ev.clientX - rect.left;
-						const cssY = ev.clientY - rect.top;
-						const hit = app.renderer.events.rootBoundary.hitTest(cssX, cssY);
+						const hit = app.renderer.events.rootBoundary.hitTest(sx.x, sx.y);
 						const markerId = resolveMarkerId(hit as Container | null);
 						if (markerId) {
 							const m = view.markers.find((x) => x.id === markerId);
@@ -451,17 +504,14 @@
 				}
 				dragMoved = false;
 				panning = false;
-				canvas.style.cursor =
-					view.placeMarkerMode || view.moveMarkerId ? 'crosshair' : 'grab';
+				canvas.style.cursor = view.placeMarkerMode || view.moveMarkerId ? 'crosshair' : 'grab';
 			};
 
 			const onWheel = (ev: WheelEvent) => {
-				if (!worldHost) return;
+				if (!worldHost || !app) return;
 				ev.preventDefault();
 				cancelFitAnim();
-				const rect = canvas.getBoundingClientRect();
-				const mx = ev.clientX - rect.left;
-				const my = ev.clientY - rect.top;
+				const { x: mx, y: my } = viewportToScreen(app, canvas, ev.clientX, ev.clientY);
 				const scale = worldHost.scale.x;
 				const next = Math.min(12, Math.max(0.05, scale * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
 				const wx = (mx - worldHost.position.x) / scale;
@@ -481,6 +531,22 @@
 			canvas.addEventListener('contextmenu', onContext);
 			window.addEventListener('keydown', onKeyDown);
 
+			// Pixi's resizeTo only listens to window resize; keep the renderer in sync
+			// with the host element so pointer→world math stays exact on layout changes.
+			const onHostResize = () => {
+				if (dead) return;
+				const w = el.clientWidth;
+				const h = el.clientHeight;
+				if (w > 0 && h > 0 && (application.screen.width !== w || application.screen.height !== h)) {
+					application.renderer.resize(w, h);
+					// autoDensity rewrites inline sizes; keep the canvas filling the host.
+					canvas.style.width = '100%';
+					canvas.style.height = '100%';
+				}
+			};
+			const ro = new ResizeObserver(onHostResize);
+			ro.observe(el);
+
 			(app as Application & { __dispose?: () => void }).__dispose = () => {
 				canvas.removeEventListener('pointerdown', onPointerDown);
 				canvas.removeEventListener('pointermove', onPointerMove);
@@ -489,6 +555,7 @@
 				canvas.removeEventListener('wheel', onWheel);
 				canvas.removeEventListener('contextmenu', onContext);
 				window.removeEventListener('keydown', onKeyDown);
+				ro.disconnect();
 			};
 		})().catch((err) => console.error('Pixi map init failed', err));
 
@@ -562,10 +629,12 @@
 	});
 
 	$effect(() => {
+		// Read mode state BEFORE the canvas lookup so this effect re-runs on mode
+		// toggle even while the canvas is still being created (async Pixi init).
+		const crosshair = view.placeMarkerMode || Boolean(view.moveMarkerId);
 		const canvas = host?.querySelector('canvas.map-pixi-canvas') as HTMLCanvasElement | null;
 		if (!canvas) return;
-		if (view.placeMarkerMode || view.moveMarkerId) canvas.style.cursor = 'crosshair';
-		else canvas.style.cursor = 'grab';
+		canvas.style.cursor = crosshair ? 'crosshair' : 'grab';
 	});
 
 	// Drop move mode if the target marker is no longer selected / gone.
@@ -573,8 +642,7 @@
 		const moveId = view.moveMarkerId;
 		if (!moveId) return;
 		const stillThere = view.markers.some((m) => m.id === moveId);
-		const stillSelected =
-			view.selection?.kind === 'marker' && view.selection.id === moveId;
+		const stillSelected = view.selection?.kind === 'marker' && view.selection.id === moveId;
 		if (!stillThere || !stillSelected) cancelMoveMarker();
 	});
 

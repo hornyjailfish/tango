@@ -28,10 +28,15 @@ const elementSchema = z.looseObject({
 export const floorSchema = z.looseObject({
 	number: z.number(),
 	snap: z.string().min(1),
-	graph: z.looseObject({
-		nodes: z.array(z.string()).min(1),
-		edges: z.array(edgeSchema)
-	}),
+	// Walk graph was dropped from the Tango payload entirely (verified 2026-11: absent on
+	// all floors, not served by any other endpoint). Keep the shape when present so Phase 2
+	// routing can use it, but never fail sync over it.
+	graph: z
+		.looseObject({
+			nodes: z.array(z.string()),
+			edges: z.array(edgeSchema)
+		})
+		.nullish(),
 	graphTranslation: z.looseObject({ x: z.number(), y: z.number() }).nullish(),
 	portals: z.array(portalSchema),
 	elements: z.record(z.string(), elementSchema),
@@ -51,7 +56,8 @@ export type FloorV1 = z.infer<typeof floorSchema>;
 export interface NormalizedFloor {
 	number: number;
 	svg: string;
-	graph: FloorV1['graph'];
+	/** Null when Tango omits the walk graph (current live payload). */
+	graph: NonNullable<FloorV1['graph']> | null;
 	graphTranslation: { x: number; y: number };
 	portals: FloorV1['portals'];
 	elements: Record<string, { cls: string | null }>;
@@ -83,7 +89,7 @@ export function normalizeMap(map: MapV1): NormalizedMap {
 		floors: map.floors.map((f) => ({
 			number: f.number,
 			svg: decodeSnap(f.snap),
-			graph: { nodes: f.graph.nodes, edges: f.graph.edges },
+			graph: f.graph ? { nodes: f.graph.nodes, edges: f.graph.edges } : null,
 			graphTranslation: f.graphTranslation ?? { x: 0, y: 0 },
 			portals: f.portals,
 			elements: Object.fromEntries(
@@ -102,20 +108,28 @@ export function mapInvariants(map: MapV1): string[] {
 
 	for (const floor of map.floors) {
 		const tag = `floor ${floor.number}`;
-		const nodes = new Set(floor.graph.nodes);
 
-		for (const node of floor.graph.nodes) {
-			if (!NODE_ID_RE.test(node)) errors.push(`${tag}: node id "${node}" breaks /^-?\\d+-[0-9.]+x[0-9.]+$/`);
-		}
-		for (const edge of floor.graph.edges) {
-			if (!nodes.has(edge.from)) errors.push(`${tag}: edge ${edge.id} "from" ${edge.from} not in nodes`);
-			if (!nodes.has(edge.to)) errors.push(`${tag}: edge ${edge.id} "to" ${edge.to} not in nodes`);
-		}
-		for (const [id, points] of Object.entries(floor.idToPoints)) {
-			for (const p of points) {
-				if (!nodes.has(p)) errors.push(`${tag}: idToPoints[${id}] refs missing node ${p}`);
+		// Node/edge/idToPoints ref checks only apply when the walk graph is present.
+		if (floor.graph) {
+			const nodes = new Set(floor.graph.nodes);
+
+			for (const node of floor.graph.nodes) {
+				if (!NODE_ID_RE.test(node))
+					errors.push(`${tag}: node id "${node}" breaks /^-?\\d+-[0-9.]+x[0-9.]+$/`);
+			}
+			for (const edge of floor.graph.edges) {
+				if (!nodes.has(edge.from))
+					errors.push(`${tag}: edge ${edge.id} "from" ${edge.from} not in nodes`);
+				if (!nodes.has(edge.to))
+					errors.push(`${tag}: edge ${edge.id} "to" ${edge.to} not in nodes`);
+			}
+			for (const [id, points] of Object.entries(floor.idToPoints)) {
+				for (const p of points) {
+					if (!nodes.has(p)) errors.push(`${tag}: idToPoints[${id}] refs missing node ${p}`);
+				}
 			}
 		}
+
 		const svg = decodeSnap(floor.snap);
 		if (!svg.includes('<svg')) errors.push(`${tag}: snap does not decode to <svg>`);
 		else if (!svg.includes('<path')) errors.push(`${tag}: snap SVG has no <path> geometry`);

@@ -64,7 +64,26 @@ describe('parseMap (MapV1)', () => {
 		expect(result.data.floors[0].idToPoints.shop1).toEqual(['1-0x0']);
 	});
 
-	it('rejects schema drift (snap removed)', () => {
+	it('accepts floors without graph (Tango dropped it)', () => {
+		const fixture = mapFixture();
+		delete (fixture.floors[0] as Record<string, unknown>).graph;
+		const result = parseMap(fixture);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.data.floors[0].graph).toBeNull();
+		expect(result.data.floors[0].idToPoints.shop1).toEqual(['1-0x0']);
+	});
+
+	it('accepts null graph', () => {
+		const fixture = mapFixture();
+		(fixture.floors[0] as Record<string, unknown>).graph = null;
+		const result = parseMap(fixture);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.data.floors[0].graph).toBeNull();
+	});
+
+	it('rejects schema drift: snap removed', () => {
 		const broken = mapFixture();
 		(broken.floors as Record<string, unknown>[])[0].snap = undefined;
 		const result = parseMap(broken);

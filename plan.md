@@ -1,6 +1,6 @@
 # Vision — build plan
 
-Internal **navigation + electrical ops + VPR** layer for an EE crew on top of a mall basemap from Tango Vision (read-only).  
+Internal **navigation + electrical ops + VPR** layer for an EE crew on top of a mall basemap from Tango Vision (read-only).
 Not a Tango clone. No 3D.
 
 ---
@@ -19,7 +19,7 @@ Not a Tango clone. No 3D.
 | VPR: photo → embeddings → pin on map                            | Perfect TSP / multi-stop planner (later) |
 | SurrealDB as system of record                                   |                                          |
 
-**Users:** internal electrical engineering team.  
+**Users:** internal electrical engineering team.
 **Core crew questions:**
 
 - How do I walk to X?
@@ -45,7 +45,7 @@ SvelteKit frontend = 2D map UI + walk routing + search + power path UI
 | **Walk**  | How people move       | Tango `floors[].graph` + portals (cached)  |
 | **Power** | How electricity feeds | Our Surreal: room → board → breaker → load |
 
-**Never** store EE rooms / boards / breakers inside a fake Tango schema.  
+**Never** store EE rooms / boards / breakers inside a fake Tango schema.
 **Optional soft links** from our records → Tango shop ids / graph nodes only.
 
 ### Layers on the map
@@ -69,20 +69,20 @@ SvelteKit frontend = 2D map UI + walk routing + search + power path UI
 
 ## External API (Tango)
 
-Base: `https://api.tango.vision`  
+Base: `https://api.tango.vision`
 CORS open on probed GETs. **Cache everything in Surreal**; don’t depend on live Tango at runtime.
 
 ### Endpoints we use
 
-| Method | Path                        | Purpose                                                                    |
-| ------ | --------------------------- | -------------------------------------------------------------------------- |
-| `GET`  | `/mall/:mallId`             | Meta, `mallVersion`, schedule, UI settings, `navigation_items`, `figmaUrl` |
-| `GET`  | `/mall/:mallId/map`         | **Basemap** — floors, SVG, graph, portals (`mapConfig` ignored)            |
-| `GET`  | `/mall/:mallId/map?3d=true` | Same family; we still ignore 3D                                            |
-| `GET`  | `/shop?mall=:mallId`        | All POIs/shops (~259 for Dmitrovka)                                        |
-| `GET`  | `/shop/:id`                 | Detail (+ news/activities if ever needed)                                  |
-| `GET`  | `/category?mall=:mallId`    | Categories (~38)                                                           |
-| `GET`  | `/mall/:mallId/sdk-token`   | Public token → `X-Access-Token` (analytics only; **not required**)         |
+| Method | Path                        | Purpose                                                                            |
+| ------ | --------------------------- | ---------------------------------------------------------------------------------- |
+| `GET`  | `/mall/:mallId`             | Meta, `mallVersion`, schedule, UI settings, `navigation_items`, `figmaUrl`         |
+| `GET`  | `/mall/:mallId/map`         | **Basemap** — floors, SVG, portals (`mapConfig` ignored; `graph` removed by Tango) |
+| `GET`  | `/mall/:mallId/map?3d=true` | Same family; we still ignore 3D                                                    |
+| `GET`  | `/shop?mall=:mallId`        | All POIs/shops (~259 for Dmitrovka)                                                |
+| `GET`  | `/shop/:id`                 | Detail (+ news/activities if ever needed)                                          |
+| `GET`  | `/category?mall=:mallId`    | Categories (~38)                                                                   |
+| `GET`  | `/mall/:mallId/sdk-token`   | Public token → `X-Access-Token` (analytics only; **not required**)                 |
 
 ### Example mall
 
@@ -109,10 +109,12 @@ CORS open on probed GETs. **Cache everything in Surreal**; don’t depend on liv
     {
       number,                 // floor index
       snap,                   // URL-encoded SVG (from Figma via Tango)
-      graph: {
-        nodes: ["1-227x964", ...],   // id encodes floor-x-y
-        edges: [{ from, to, distance, d, fromFloor, toFloor, bidirectional, id }]
-      },
+      // graph: REMOVED from the payload as of 2026-11 (verified: absent on all
+      // floors, no other endpoint serves it). Historically:
+      //   graph: { nodes: ["1-227x964", …],  // id encodes floor-x-y
+      //            edges: [{ from, to, distance, d, fromFloor, toFloor, bidirectional, id }] }
+      // Adapter keeps the shape optional → `graph: null`; Phase 2 routing is
+      // blocked until Tango ships a walk network again.
       graphTranslation: { x, y },    // 0,0 here — graph aligned to SVG
       portals: [{ id, type, fromFloor, toFloors, accessible }],
       elements: { [id]: { attr: { class } } },
@@ -127,14 +129,14 @@ CORS open on probed GETs. **Cache everything in Surreal**; don’t depend on liv
 
 ### Semantics
 
-| Piece          | Role                                                                       |
-| -------------- | -------------------------------------------------------------------------- |
-| `snap`         | Visual geometry (`decodeURIComponent` → SVG paths)                         |
-| `graph`        | Walk network; **routing is client-side** (no route API)                    |
-| `portals`      | Stairs / elevator / escalator / travelator — connect floors (not in edges) |
-| `elements`     | Type tags: `object`, `kiosk`, `toilet`, `elevator`, …                      |
-| `idToPoints`   | Join key to shops and route targets                                        |
-| Node id format | `{floor}-{x}x{y}` e.g. `2-628.68x947.651`                                  |
+| Piece          | Role                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `snap`         | Visual geometry (`decodeURIComponent` → SVG paths)                                                        |
+| `graph`        | Walk network; **routing is client-side** (no route API) — **absent since 2026-11**, adapter stores `null` |
+| `portals`      | Stairs / elevator / escalator / travelator — connect floors (not in edges)                                |
+| `elements`     | Type tags: `object`, `kiosk`, `toilet`, `elevator`, …                                                     |
+| `idToPoints`   | Join key to shops and route targets                                                                       |
+| Node id format | `{floor}-{x}x{y}` e.g. `2-628.68x947.651`                                                                 |
 
 ### Shop ↔ map join
 
@@ -142,12 +144,12 @@ CORS open on probed GETs. **Cache everything in Surreal**; don’t depend on liv
 shop._id  ===  elements[id]  ===  idToPoints[id]
 ```
 
-For Dmitrovka: **259/259 shops** present on map.  
+For Dmitrovka: **259/259 shops** present on map.
 “Shop” API also includes toilets/ATMs etc. — filter by map `class` or categories as needed.
 
 ### Coordinates
 
-Local plan space (Figma canvas), not GPS. Y grows down (SVG).  
+Local plan space (Figma canvas), not GPS. Y grows down (SVG).
 Metric accuracy = design export, not survey CAD.
 
 ---
@@ -229,9 +231,9 @@ Do not block the whole app on Tango if Surreal already has a good revision — o
 
 ### Invariants (beyond Zod)
 
-- Every edge `from`/`to` ∈ nodes
-- Node ids match `/^-?\d+-[0-9.]+x[0-9.]+$/` (v1 assumption; relax in v2 if Tango changes)
-- `idToPoints` values ref real nodes
+- Every edge `from`/`to` ∈ nodes _(graph-present only)_
+- Node ids match `/^-?\d+-[0-9.]+x[0-9.]+$/` (v1 assumption; relax in v2 if Tango changes) _(graph-present only)_
+- `idToPoints` values ref real nodes _(graph-present only; can't verify when graph is `null`)_
 - `snap` decodes to SVG with paths
 - Floors non-empty
 - Shop `_id` set non-empty when shops payload present
@@ -256,7 +258,7 @@ Geometry/graph edit from mall side (not contract break):
 
 ### Our domain schema versioning (separate)
 
-EE/power tables version independently (`ee_schema_version` migrations in Surreal).  
+EE/power tables version independently (`ee_schema_version` migrations in Surreal).
 Tango adapter bumps must **not** require rewriting breaker graphs — only spatial anchors/shop fks may need revalidation.
 
 ---
@@ -374,19 +376,19 @@ Access: `src/lib/server/cache.ts` (get/upsert) ← `sync.ts` writes, `basemap.ts
 
 ## Frontend stack
 
-| Piece           | Choice                                                                 |
-| --------------- | ---------------------------------------------------------------------- |
-| App             | **SvelteKit** (Svelte 5 runes)                                         |
-| Basemap engine  | **PixiJS** — `MapCanvas.svelte` + `src/lib/map/pixi-floor.ts`          |
-| Floor SVG       | Parsed once per floor (`over` / `waypath` / `objects`); drawn as Graphics |
-| Pan/zoom        | Pixi interaction (no `@panzoom/panzoom`)                               |
-| Routing         | Phase 2: `graphology` + Dijkstra on cached `distance` (not started)    |
-| Validation      | Zod adapters MapV1 / ShopV1 / MallV1                                   |
-| Data            | SurrealDB **HTTP RPC** `fetch` (`db.ts`); no `surrealdb.js` (3.x gate) |
-| UI              | shadcn-svelte (vendored) / Bits — sheet, layers, floor tabs, alerts    |
-| State           | `src/lib/state/map.svelte.ts` — floor, layers, selection, place/move marker modes, in-memory markers |
-| Markers / VPR UI | `MarkerToolbar`, `MarkerPanel`, `VprSearch`; remote cmds in `markers.remote.ts` |
-| Explicitly skip | Three, Threlte, Leaflet/Mapbox, Tango web-sdk, category-as-map-layer   |
+| Piece            | Choice                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| App              | **SvelteKit** (Svelte 5 runes)                                                                       |
+| Basemap engine   | **PixiJS** — `MapCanvas.svelte` + `src/lib/map/pixi-floor.ts`                                        |
+| Floor SVG        | Parsed once per floor (`over` / `waypath` / `objects`); drawn as Graphics                            |
+| Pan/zoom         | Pixi interaction (no `@panzoom/panzoom`)                                                             |
+| Routing          | Phase 2: `graphology` + Dijkstra on cached `distance` (not started)                                  |
+| Validation       | Zod adapters MapV1 / ShopV1 / MallV1                                                                 |
+| Data             | SurrealDB **HTTP RPC** `fetch` (`db.ts`); no `surrealdb.js` (3.x gate)                               |
+| UI               | shadcn-svelte (vendored) / Bits — sheet, layers, floor tabs, alerts                                  |
+| State            | `src/lib/state/map.svelte.ts` — floor, layers, selection, place/move marker modes, in-memory markers |
+| Markers / VPR UI | `MarkerToolbar`, `MarkerPanel`, `VprSearch`; remote cmds in `markers.remote.ts`                      |
+| Explicitly skip  | Three, Threlte, Leaflet/Mapbox, Tango web-sdk, category-as-map-layer                                 |
 
 ### Multi-floor routing
 
@@ -559,11 +561,11 @@ curl -s "https://api.tango.vision/category?mall=6804d32a394e07fd48a1447c" -o cat
 - [x] Toggle walls / tenants / poi / walk; click shop → detail sheet from cache
 - [x] Empty DB first run syncs from Tango; API down → banner, no crash
 - [x] Bad sync → last-good map + error banner
-- [ ] Pick/search shop → walk route on graph *(Phase 2)*
+- [ ] Pick/search shop → walk route on graph _(Phase 2)_
 - [ ] Create EE room → on map (Surreal)
 - [ ] Board + breaker + load linked to a shop → search shop → **feed tree + room highlight**
 - [x] (VPR markers) place / move / label / multi-photo; image → ranked **marker** pins → select on map
-- [ ] (VPR→EE) image → candidate **room** pins → confirm + electrical context *(needs Phase 3–4)*
+- [ ] (VPR→EE) image → candidate **room** pins → confirm + electrical context _(needs Phase 3–4)_
 
 When walk + EE feed path work, the rest is enrichment.
 
@@ -573,34 +575,34 @@ When walk + EE feed path work, the rest is enrichment.
 
 Programmatic — no UI required.
 
-| Method | Path | Body | Notes |
-| ------ | ---- | ---- | ----- |
-| `POST` | `/api/vpr/search` | `multipart/form-data` | **`image`** (required); `top_k`/`topK` (default 8, max 30); `min_score`/`minScore` (default 0.35); `floor` (optional → `basemap_floor:N`); `target` (default `markers`) |
-| `POST` | `/api/markers/[id]/views` | `multipart` field `image` | Add view photo; triggers encode queue side |
-| `GET`  | `/api/marker-images/[...path]` | — | Serve bucket object |
-| remotes | `listMarkers` / `placeMarker` / `patchMarker` / `removeMarker` / `listMarkerViews` / `removeMarkerView` | SvelteKit remote functions | UI + scripts via app |
+| Method  | Path                                                                                                    | Body                       | Notes                                                                                                                                                                                                                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`  | `/api/vpr/search`                                                                                       | `multipart/form-data`      | **`image`** (required); `top_k`/`topK` (default 8, max 100); `min_score`/`minScore` (default 0); `floor` (optional → `basemap_floor:N`); `target` (default `markers`); `rerank=true` (optional XFeat); `rerank_candidate_k`/`rerankCandidateK` (optional integer, `top_k <= k <= 100`, only with rerank) |
+| `POST`  | `/api/markers/[id]/views`                                                                               | `multipart` field `image`  | Add view photo; triggers encode queue side                                                                                                                                                                                                                                                               |
+| `GET`   | `/api/marker-images/[...path]`                                                                          | —                          | Serve bucket object                                                                                                                                                                                                                                                                                      |
+| remotes | `listMarkers` / `placeMarker` / `patchMarker` / `removeMarker` / `listMarkerViews` / `removeMarkerView` | SvelteKit remote functions | UI + scripts via app                                                                                                                                                                                                                                                                                     |
 
-Env: `EMBEDDING_SERVICE_URL` or `VPR_SERVICE_URL` (MegaLoc FastAPI).
+Env: `EMBEDDING_SERVICE_URL` or `VPR_SERVICE_URL` (MegaLoc FastAPI). Rerank responses add `scoreType`, `rerank`, per-view MegaLoc/XFeat diagnostics, and degradation `warnings`; legacy responses are unchanged. XFeat remains disabled and unmanaged by this app—the service must expose a ready reranker and target support.
 
 ---
 
 ## Current snapshot
 
-| Area | State |
-| ---- | ----- |
-| Adapters + vitest | OK (`tango-map-v1`) |
-| Sync / cache / basemap load | OK; JSON-decode upserts; `recordKey` ids |
-| Pixi map + layers + shop click | OK |
-| Selection panel | OK (tags keyed by index) |
-| Shop search | OK (`ShopSearch`) |
-| shadcn ui kit | Vendored; usable |
-| **VPR markers** | **OK** — place, move, delete, label, multi-photo, view queue badges |
-| **VPR photo search** | **OK** — UI + `POST /api/vpr/search`; threshold + floor-scope toggle; DnD |
-| Embedding service | External MegaLoc; app is client only |
-| Walk routing | **Not started** — Phase 2 |
-| EE rooms / power topology | **Not started** — Phases 3–4 |
-| VPR → EE room context | Blocked on Phase 3–4 |
-| `.cache/` on disk | Scratch only; not part of product |
+| Area                           | State                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| Adapters + vitest              | OK (`tango-map-v1`)                                                       |
+| Sync / cache / basemap load    | OK; JSON-decode upserts; `recordKey` ids                                  |
+| Pixi map + layers + shop click | OK                                                                        |
+| Selection panel                | OK (tags keyed by index)                                                  |
+| Shop search                    | OK (`ShopSearch`)                                                         |
+| shadcn ui kit                  | Vendored; usable                                                          |
+| **VPR markers**                | **OK** — place, move, delete, label, multi-photo, view queue badges       |
+| **VPR photo search**           | **OK** — UI + `POST /api/vpr/search`; threshold + floor-scope toggle; DnD |
+| Embedding service              | External MegaLoc; app is client only                                      |
+| Walk routing                   | **Not started** — Phase 2                                                 |
+| EE rooms / power topology      | **Not started** — Phases 3–4                                              |
+| VPR → EE room context          | Blocked on Phase 3–4                                                      |
+| `.cache/` on disk              | Scratch only; not part of product                                         |
 
 ### Recent shipped (markers / VPR)
 

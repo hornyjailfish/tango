@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-28T22:14:09.4461787Z",
+  "generatedAt": "2026-11-27T02:10:34.4301238Z",
   "namespace": "main",
   "database": "vision",
   "tables": [
@@ -306,55 +306,55 @@
         },
         {
           "name": "elements",
-          "define": "DEFINE FIELD elements ON basemap_floor TYPE object FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD elements ON basemap_floor TYPE object PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "object FLEXIBLE"
+            "kind": "primitive",
+            "name": "object"
           },
           "optional": false,
-          "flexible": true,
+          "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "object FLEXIBLE"
+          "rawType": "object"
         },
         {
           "name": "graph",
-          "define": "DEFINE FIELD graph ON basemap_floor TYPE object FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD graph ON basemap_floor TYPE object PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "object FLEXIBLE"
+            "kind": "primitive",
+            "name": "object"
           },
           "optional": false,
-          "flexible": true,
+          "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "object FLEXIBLE"
+          "rawType": "object"
         },
         {
           "name": "graphTranslation",
-          "define": "DEFINE FIELD graphTranslation ON basemap_floor TYPE object FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD graphTranslation ON basemap_floor TYPE object PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "object FLEXIBLE"
+            "kind": "primitive",
+            "name": "object"
           },
           "optional": false,
-          "flexible": true,
+          "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "object FLEXIBLE"
+          "rawType": "object"
         },
         {
           "name": "idToPoints",
-          "define": "DEFINE FIELD idToPoints ON basemap_floor TYPE object FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD idToPoints ON basemap_floor TYPE object PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "object FLEXIBLE"
+            "kind": "primitive",
+            "name": "object"
           },
           "optional": false,
-          "flexible": true,
+          "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "object FLEXIBLE"
+          "rawType": "object"
         },
         {
           "name": "number",
@@ -371,29 +371,33 @@
         },
         {
           "name": "portals",
-          "define": "DEFINE FIELD portals ON basemap_floor TYPE array<object> FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD portals ON basemap_floor TYPE array<object> PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "array<object> FLEXIBLE"
+            "kind": "array",
+            "inner": {
+              "kind": "primitive",
+              "name": "object"
+            },
+            "max": null
           },
           "optional": false,
-          "flexible": true,
+          "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "array<object> FLEXIBLE"
+          "rawType": "array<object>"
         },
         {
           "name": "portals.*",
-          "define": "DEFINE FIELD portals.* ON basemap_floor TYPE object FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD portals.* ON basemap_floor TYPE object PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "object FLEXIBLE"
+            "kind": "primitive",
+            "name": "object"
           },
           "optional": false,
-          "flexible": true,
+          "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "object FLEXIBLE"
+          "rawType": "object"
         },
         {
           "name": "svg",
@@ -433,108 +437,137 @@
         },
         {
           "name": "contentHash",
-          "define": "DEFINE FIELD contentHash ON basemap_revision TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD contentHash ON basemap_revision TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "etag",
-          "define": "DEFINE FIELD etag ON basemap_revision TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD etag ON basemap_revision TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "fetchedAt",
-          "define": "DEFINE FIELD fetchedAt ON basemap_revision TYPE none | datetime | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD fetchedAt ON basemap_revision TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "datetime"
-              },
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | datetime | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "lastError",
-          "define": "DEFINE FIELD lastError ON basemap_revision TYPE none | object | null FLEXIBLE PERMISSIONS FULL",
+          "define": "DEFINE FIELD lastError ON basemap_revision TYPE none | object PERMISSIONS FULL",
           "type": {
-            "kind": "unknown",
-            "source": "none | object | null FLEXIBLE"
-          },
-          "optional": false,
-          "flexible": true,
-          "readonly": false,
-          "hasDefault": false,
-          "rawType": "none | object | null FLEXIBLE"
-        },
-        {
-          "name": "mallVersion",
-          "define": "DEFINE FIELD mallVersion ON basemap_revision TYPE none | number | null PERMISSIONS FULL",
-          "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "number"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "object"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | number | null"
+          "rawType": "none | object"
+        },
+        {
+          "name": "lastError.fingerprint",
+          "define": "DEFINE FIELD lastError.fingerprint ON basemap_revision TYPE string PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "string"
+        },
+        {
+          "name": "lastError.issues",
+          "define": "DEFINE FIELD lastError.issues ON basemap_revision TYPE array<string> PERMISSIONS FULL",
+          "type": {
+            "kind": "array",
+            "inner": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "max": null
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "array<string>"
+        },
+        {
+          "name": "lastError.issues.*",
+          "define": "DEFINE FIELD lastError.issues.* ON basemap_revision TYPE string PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "string"
+        },
+        {
+          "name": "lastError.message",
+          "define": "DEFINE FIELD lastError.message ON basemap_revision TYPE string PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "string"
+        },
+        {
+          "name": "lastError.path",
+          "define": "DEFINE FIELD lastError.path ON basemap_revision TYPE string PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "string"
+        },
+        {
+          "name": "mallVersion",
+          "define": "DEFINE FIELD mallVersion ON basemap_revision TYPE none | number PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "number"
+          },
+          "optional": true,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "none | number"
         },
         {
           "name": "syncStatus",
@@ -559,6 +592,19 @@
       "schemafull": true,
       "kind": "NORMAL",
       "fields": [
+        {
+          "name": "id",
+          "define": "DEFINE FIELD id ON category_cache TYPE string PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "string"
+        },
         {
           "name": "name",
           "define": "DEFINE FIELD name ON category_cache TYPE string PERMISSIONS FULL",
@@ -764,6 +810,10 @@
         {
           "name": "embeddings_data",
           "define": "DEFINE INDEX embeddings_data ON embeddings FIELDS data UNIQUE"
+        },
+        {
+          "name": "megaloc_idx",
+          "define": "DEFINE INDEX megaloc_idx ON embeddings FIELDS embedding HNSW DIMENSION 8448 DIST COSINE TYPE F32 EFC 150 M 12 M0 24 LM 0.40242960438184466f"
         }
       ]
     },
@@ -775,104 +825,55 @@
       "fields": [
         {
           "name": "defaultFloorNumber",
-          "define": "DEFINE FIELD defaultFloorNumber ON mall_cache TYPE none | number | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD defaultFloorNumber ON mall_cache TYPE none | number PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "number"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "number"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | number | null"
+          "rawType": "none | number"
         },
         {
-          "name": "logotype",
-          "define": "DEFINE FIELD logotype ON mall_cache TYPE none | string | null PERMISSIONS FULL",
+          "name": "id",
+          "define": "DEFINE FIELD id ON mall_cache TYPE string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
-          "optional": true,
+          "optional": false,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "string"
         },
         {
           "name": "mallVersion",
-          "define": "DEFINE FIELD mallVersion ON mall_cache TYPE none | number | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD mallVersion ON mall_cache TYPE none | number PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "number"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "number"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | number | null"
+          "rawType": "none | number"
         },
         {
           "name": "name",
-          "define": "DEFINE FIELD name ON mall_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD name ON mall_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
-        },
-        {
-          "name": "theme",
-          "define": "DEFINE FIELD theme ON mall_cache TYPE none | object | null FLEXIBLE PERMISSIONS FULL",
-          "type": {
-            "kind": "unknown",
-            "source": "none | object | null FLEXIBLE"
-          },
-          "optional": false,
-          "flexible": true,
-          "readonly": false,
-          "hasDefault": false,
-          "rawType": "none | object | null FLEXIBLE"
+          "rawType": "none | string"
         }
       ],
       "events": [],
@@ -1151,69 +1152,55 @@
         },
         {
           "name": "color",
-          "define": "DEFINE FIELD color ON shop_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD color ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "description",
-          "define": "DEFINE FIELD description ON shop_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD description ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "floor",
-          "define": "DEFINE FIELD floor ON shop_cache TYPE none | number | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD floor ON shop_cache TYPE none | number PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "number"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "number"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | number | null"
+          "rawType": "none | number"
+        },
+        {
+          "name": "id",
+          "define": "DEFINE FIELD id ON shop_cache TYPE string PERMISSIONS FULL",
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "optional": false,
+          "flexible": false,
+          "readonly": false,
+          "hasDefault": false,
+          "rawType": "string"
         },
         {
           "name": "isActive",
@@ -1230,25 +1217,16 @@
         },
         {
           "name": "logo",
-          "define": "DEFINE FIELD logo ON shop_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD logo ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "name",
@@ -1265,147 +1243,59 @@
         },
         {
           "name": "roomNumber",
-          "define": "DEFINE FIELD roomNumber ON shop_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD roomNumber ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
-        },
-        {
-          "name": "searchName",
-          "define": "DEFINE FIELD searchName ON shop_cache TYPE string DEFAULT '' PERMISSIONS FULL",
-          "type": {
-            "kind": "primitive",
-            "name": "string"
-          },
-          "optional": false,
-          "flexible": false,
-          "readonly": false,
-          "hasDefault": true,
-          "rawType": "string"
+          "rawType": "none | string"
         },
         {
           "name": "searchTags",
-          "define": "DEFINE FIELD searchTags ON shop_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD searchTags ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
-        },
-        {
-          "name": "searchTagsText",
-          "define": "DEFINE FIELD searchTagsText ON shop_cache TYPE string DEFAULT '' PERMISSIONS FULL",
-          "type": {
-            "kind": "primitive",
-            "name": "string"
-          },
-          "optional": false,
-          "flexible": false,
-          "readonly": false,
-          "hasDefault": true,
-          "rawType": "string"
-        },
-        {
-          "name": "searchText",
-          "define": "DEFINE FIELD searchText ON shop_cache TYPE string DEFAULT '' PERMISSIONS FULL",
-          "type": {
-            "kind": "primitive",
-            "name": "string"
-          },
-          "optional": false,
-          "flexible": false,
-          "readonly": false,
-          "hasDefault": true,
-          "rawType": "string"
+          "rawType": "none | string"
         },
         {
           "name": "shortDescription",
-          "define": "DEFINE FIELD shortDescription ON shop_cache TYPE none | string | null PERMISSIONS FULL",
+          "define": "DEFINE FIELD shortDescription ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null"
+          "rawType": "none | string"
         },
         {
           "name": "updatedAt",
-          "define": "DEFINE FIELD updatedAt ON shop_cache TYPE none | string | null | datetime PERMISSIONS FULL",
+          "define": "DEFINE FIELD updatedAt ON shop_cache TYPE none | string PERMISSIONS FULL",
           "type": {
-            "kind": "union",
-            "variants": [
-              {
-                "kind": "primitive",
-                "name": "string"
-              },
-              {
-                "kind": "primitive",
-                "name": "null"
-              },
-              {
-                "kind": "primitive",
-                "name": "datetime"
-              }
-            ]
+            "kind": "primitive",
+            "name": "string"
           },
           "optional": true,
           "flexible": false,
           "readonly": false,
           "hasDefault": false,
-          "rawType": "none | string | null | datetime"
+          "rawType": "none | string"
         }
       ],
       "events": [],
-      "indexes": [
-        {
-          "name": "shop_name_bm25",
-          "define": "DEFINE INDEX shop_name_bm25 ON shop_cache FIELDS searchName FULLTEXT ANALYZER shop_search_engram BM25(1.2,0.75)"
-        },
-        {
-          "name": "shop_tags_bm25",
-          "define": "DEFINE INDEX shop_tags_bm25 ON shop_cache FIELDS searchTagsText FULLTEXT ANALYZER shop_search_engram BM25(1.2,0.75)"
-        }
-      ]
+      "indexes": []
     },
     {
       "name": "zones",
@@ -1448,20 +1338,10 @@
     }
   ],
   "params": [],
-  "analyzers": [
-    {
-      "name": "shop_search_engram",
-      "define": "DEFINE ANALYZER shop_search_engram TOKENIZERS BLANK,CLASS FILTERS LOWERCASE, EDGENGRAM(2,8)"
-    }
-  ],
+  "analyzers": [],
   "accesses": [],
   "apis": [],
-  "buckets": [
-    {
-      "name": "marker_images",
-      "define": "DEFINE BUCKET marker_images BACKEND 'file:///C:/Users/User/gits/vision/data/bucket?lowercase_paths=true' PERMISSIONS FULL"
-    }
-  ],
+  "buckets": [],
   "sequences": [],
   "configs": [],
   "models": [],

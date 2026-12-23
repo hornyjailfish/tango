@@ -7,7 +7,7 @@ import { surrealkitPlugin } from 'vite-plugin-surrealkit';
 
 export default defineConfig({
 	plugins: [
-	  surrealkitPlugin(),
+		surrealkitPlugin(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

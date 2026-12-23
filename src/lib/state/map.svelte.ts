@@ -1,4 +1,4 @@
-import type { MarkerRecord } from '#lib/types/markers.js';
+import { isLocalMarkerId, type MarkerRecord } from '#lib/types/markers.js';
 
 export type LayerKey = 'walls' | 'tenants' | 'poi' | 'walk' | 'markers';
 
@@ -60,19 +60,18 @@ export const view = $state<{
 export function select(sel: Selection | null, opts?: { fit?: boolean }): void {
 	view.selection = sel;
 	// Leave move mode if selection is cleared or switches away from the moving pin.
-	if (
-		view.moveMarkerId &&
-		(!sel || sel.kind !== 'marker' || sel.id !== view.moveMarkerId)
-	) {
+	if (view.moveMarkerId && (!sel || sel.kind !== 'marker' || sel.id !== view.moveMarkerId)) {
 		view.moveMarkerId = null;
 	}
 	if (sel && opts?.fit !== false) view.focusSeq += 1;
 }
 
 /** Ensure tenant layer is on, jump floor if known, then select + fit. */
-export function selectShop(sel: Omit<Extract<Selection, { kind: 'shop' | 'poi' }>, 'kind' | 'cls'> & {
-	cls?: string | null;
-}): void {
+export function selectShop(
+	sel: Omit<Extract<Selection, { kind: 'shop' | 'poi' }>, 'kind' | 'cls'> & {
+		cls?: string | null;
+	}
+): void {
 	layers.tenants = true;
 	if (sel.floor !== null && sel.floor !== undefined) {
 		view.floor = sel.floor;
@@ -114,7 +113,12 @@ export function selectMarker(m: MarkerRecord, opts?: { fit?: boolean }): void {
 }
 
 export function setMarkers(list: MarkerRecord[]): void {
-	view.markers = list;
+	// Keep optimistic (local) markers the server list doesn't know about yet —
+	// a list refresh must not make an in-flight placement's pin vanish.
+	const locals = view.markers.filter(
+		(m) => isLocalMarkerId(m.id) && !list.some((x) => x.id === m.id)
+	);
+	view.markers = locals.length > 0 ? [...list, ...locals] : list;
 	view.markersSeq += 1;
 }
 

@@ -5,12 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { cn } from '#lib/utils.js';
-	import {
-		selectMarker,
-		upsertMarker,
-		view,
-		type Selection
-	} from '#lib/state/map.svelte.js';
+	import { selectMarker, upsertMarker, view, type Selection } from '#lib/state/map.svelte.js';
 	import type { MarkerRecord } from '#lib/types/markers.js';
 
 	type VprHit = {
@@ -22,7 +17,28 @@
 		x: number;
 		y: number;
 		label: string | null;
-		views: { id: string; score: number }[];
+		views: {
+			id: string;
+			score: number;
+			megalocScore?: number;
+			xfeat?: {
+				status:
+					'verified' | 'not_verified' | 'too_few_matches' | 'no_image' | 'decode_error' | 'error';
+				matches: number;
+				inliers: number;
+				inlierRatio: number;
+				score: number;
+			};
+		}[];
+	};
+
+	type VprRerankInfo = {
+		backend: string;
+		status: 'applied' | 'degraded';
+		candidateK: number;
+		candidates: number;
+		verified: number;
+		degraded: number | boolean;
 	};
 
 	type VprSearchResult = {
@@ -31,11 +47,14 @@
 		minScore: number;
 		count: number;
 		results: VprHit[];
+		scoreType?: 'megaloc+xfeat';
+		rerank?: VprRerankInfo;
+		warnings?: string[];
 	};
 
 	const DEFAULT_MIN_SCORE = 0.35;
 	const DEFAULT_TOP_K = 8;
-	const TOP_K_OPTIONS = [5, 8, 12, 20, 30] as const;
+	const TOP_K_OPTIONS = [5, 8, 12, 20, 30, 40, 60, 100] as const;
 	/** Service gets min_score=0 so it returns a diverse top-k; UI slider filters only. */
 	const SERVICE_MIN_SCORE = 0;
 
@@ -52,6 +71,9 @@
 	/** UI-only cutoff — does not re-call the embedding service. */
 	let minScore = $state(DEFAULT_MIN_SCORE);
 	let topK = $state(DEFAULT_TOP_K);
+	let rerankEnabled = $state(false);
+	let rerankInfo = $state.raw<VprRerankInfo | null>(null);
+	let warnings = $state.raw<string[]>([]);
 	/** When true and a floor is selected, restrict VPR to that floor; off = all floors. */
 	let currentFloorOnly = $state(true);
 	let dragDepth = 0;
@@ -90,6 +112,8 @@
 
 	function clear(): void {
 		rawHits = [];
+		rerankInfo = null;
+		warnings = [];
 		error = null;
 		loading = false;
 		lastFile = null;
@@ -138,10 +162,11 @@
 		loading = true;
 		error = null;
 		rawHits = [];
+		rerankInfo = null;
+		warnings = [];
 
-		const k = Math.min(30, Math.max(1, Math.floor(topK)));
-		const floorFilter =
-			currentFloorOnly && view.floor !== null ? view.floor : null;
+		const k = Math.min(100, Math.max(1, Math.floor(topK)));
+		const floorFilter = currentFloorOnly && view.floor !== null ? view.floor : null;
 
 		try {
 			const body = new FormData();
@@ -150,6 +175,7 @@
 			// Do not apply UI score cutoff server-side — keep results diverse for local filtering.
 			body.set('min_score', String(SERVICE_MIN_SCORE));
 			if (floorFilter !== null) body.set('floor', String(floorFilter));
+			if (rerankEnabled) body.set('rerank', 'true');
 
 			const res = await fetch('/api/vpr/search', { method: 'POST', body });
 			if (!res.ok) {
@@ -165,6 +191,8 @@
 			}
 			const data = (await res.json()) as VprSearchResult;
 			rawHits = (data.results ?? []).map(normalizeHitClient);
+			rerankInfo = data.rerank ?? null;
+			warnings = data.warnings ?? [];
 			// Auto-select best hit that passes the current UI score filter.
 			const best = rawHits
 				.filter((h) => hitRank(h) + 1e-9 >= minScore)
@@ -178,7 +206,7 @@
 		}
 	}
 
-	/** Re-query service only for top-k / floor (not score). */
+	/** Re-query service only for top-k / floor / rerank (not score). */
 	function scheduleRequery(): void {
 		if (!lastFile) return;
 		if (requeryTimer) clearTimeout(requeryTimer);
@@ -194,9 +222,15 @@
 	}
 
 	function setTopK(next: number): void {
-		const k = Math.min(30, Math.max(1, Math.floor(next)));
+		const k = Math.min(100, Math.max(1, Math.floor(next)));
 		if (topK === k) return;
 		topK = k;
+		scheduleRequery();
+	}
+
+	function setRerank(next: boolean): void {
+		if (rerankEnabled === next) return;
+		rerankEnabled = next;
 		scheduleRequery();
 	}
 
@@ -204,6 +238,12 @@
 		if (currentFloorOnly === next) return;
 		currentFloorOnly = next;
 		scheduleRequery();
+	}
+
+	function bestXfeatView(hit: VprHit): VprHit['views'][number] | undefined {
+		return hit.views
+			.filter((candidate) => candidate.xfeat)
+			.sort((a, b) => (b.xfeat?.score ?? 0) - (a.xfeat?.score ?? 0))[0];
 	}
 
 	function pick(hit: VprHit): void {
@@ -391,7 +431,7 @@
 							value={topK}
 							onchange={(e) => setTopK(Number(e.currentTarget.value))}
 							disabled={loading}
-							title="How many candidates the service returns (re-queries)"
+							title="Maximum final views before parent aggregation (re-queries)"
 						>
 							{#each TOP_K_OPTIONS as k (k)}
 								<option value={k}>{k}</option>
@@ -439,13 +479,29 @@
 					</div>
 				</div>
 
+				<label class="flex items-start gap-2 text-xs">
+					<input
+						type="checkbox"
+						class="mt-0.5 accent-[color:var(--mall-primary,var(--primary))]"
+						checked={rerankEnabled}
+						disabled={loading}
+						onchange={(e) => setRerank(e.currentTarget.checked)}
+					/>
+					<span>
+						<span class="font-medium text-muted-foreground">XFeat rerank</span>
+						<span class="block text-[10px] text-muted-foreground">
+							Verify local image features; requires a ready reranker on the service
+						</span>
+					</span>
+				</label>
+
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between gap-2 text-xs">
 						<label for="vpr-min-score" class="font-medium text-muted-foreground">
 							Score filter
 							<span class="font-normal">(UI only)</span>
 						</label>
-						<span class="tabular-nums text-foreground">{minScore.toFixed(2)}</span>
+						<span class="text-foreground tabular-nums">{minScore.toFixed(2)}</span>
 					</div>
 					<input
 						id="vpr-min-score"
@@ -498,6 +554,13 @@
 				{/if}
 			</button>
 
+			{#if rerankInfo}
+				<p class="px-3 pb-2 text-[11px] text-muted-foreground">
+					XFeat {rerankInfo.status} · {rerankInfo.candidates}/{rerankInfo.candidateK} candidates ·
+					{rerankInfo.verified} verified
+				</p>
+			{/if}
+
 			{#if error}
 				<p class="px-3 pb-2 text-sm text-destructive">{error}</p>
 			{:else if loading}
@@ -514,6 +577,7 @@
 			{:else if visibleHits.length > 0}
 				<ul class="max-h-64 overflow-y-auto border-t py-1">
 					{#each visibleHits as hit (hit.id)}
+						{@const xfeatView = bestXfeatView(hit)}
 						<li>
 							<button
 								type="button"
@@ -537,11 +601,25 @@
 										score {hit.score.toFixed(3)} · peak {scorePct(hit.peak)} ·
 										{hit.views.length} view{hit.views.length === 1 ? '' : 's'}
 									</span>
+									{#if xfeatView?.xfeat}
+										<span class="mt-0.5 block text-[11px] text-muted-foreground">
+											XFeat {xfeatView.xfeat.status.replaceAll('_', ' ')} ·
+											{xfeatView.xfeat.inliers} inliers · local {xfeatView.xfeat.score.toFixed(3)}
+										</span>
+									{/if}
 								</span>
 							</button>
 						</li>
 					{/each}
 				</ul>
+			{/if}
+			{#if warnings.length > 0}
+				<div class="border-t px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">
+					<p class="font-medium">Some candidates could not be verified</p>
+					{#each warnings as warning (warning)}
+						<p class="mt-0.5 break-words">{warning}</p>
+					{/each}
+				</div>
 			{/if}
 		</div>
 	{/if}

@@ -41,18 +41,20 @@ const labelStyle = new TextStyle({
 function drawPin(g: Graphics, selected: boolean, hasViews: boolean): void {
 	g.clear();
 	const color = selected ? PIN_SELECTED : PIN_COLOR;
-	// teardrop pin, tip at (0,0) so geometry point is the placement
-	g.moveTo(0, 0);
-	g.bezierCurveTo(-10, -14, -12, -28, 0, -30);
-	g.bezierCurveTo(12, -28, 10, -14, 0, 0);
+	// Centered location puck: the visual center IS the placement point, so the
+	// marker reads exactly where the user clicked (a tip-anchored teardrop floats
+	// ~22 screen px above its anchor and feels "slightly wrong").
+	g.circle(0, 0, PIN_R + 3);
+	g.fill({ color, alpha: 0.16 });
+	g.circle(0, 0, PIN_R);
 	g.fill({ color, alpha: 0.95 });
-	g.circle(0, -22, 5);
+	g.circle(0, 0, PIN_R - 5);
 	g.fill({ color: 0xffffff, alpha: 1 });
-	// hit pad (screen-space with body)
-	g.circle(0, -18, PIN_R + 6);
+	// hit pad (screen-space with body) covers the whole puck incl. edge
+	g.circle(0, 0, PIN_R + 6);
 	g.fill({ color: 0xffffff, alpha: 0.001 });
 	if (hasViews) {
-		g.circle(0, -22, 4);
+		g.circle(PIN_R - 1, -(PIN_R - 1), 4);
 		g.fill({ color: 0x22c55e, alpha: 1 });
 	}
 }
@@ -129,7 +131,7 @@ export function syncMarkers(
 				roundPixels: true
 			});
 			label.anchor.set(0.5, 1);
-			label.position.set(0, -34);
+			label.position.set(0, -(PIN_R + 9));
 			label.visible = Boolean(m.label?.trim());
 			label.eventMode = 'none';
 

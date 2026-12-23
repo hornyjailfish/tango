@@ -21,7 +21,9 @@ export interface BasemapRevision {
 	contentHash?: string | null;
 	etag?: string | null;
 	fetchedAt?: Date | string | null;
-	lastError: unknown;
+	lastError: {
+		issues: string[];
+	};
 	mallVersion?: number | null;
 	syncStatus: string;
 }

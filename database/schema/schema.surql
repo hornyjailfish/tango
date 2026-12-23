@@ -18,7 +18,7 @@ DEFINE FIELD OVERWRITE lastError ON basemap_revision TYPE option<object | null> 
 DEFINE TABLE IF NOT EXISTS basemap_floor SCHEMAFULL;
 DEFINE FIELD OVERWRITE number ON basemap_floor TYPE number;
 DEFINE FIELD OVERWRITE svg ON basemap_floor TYPE string;
-DEFINE FIELD OVERWRITE graph ON basemap_floor TYPE object FLEXIBLE;
+DEFINE FIELD OVERWRITE graph ON basemap_floor TYPE option<object | null> FLEXIBLE; -- walk graph; null since Tango dropped it from the payload
 DEFINE FIELD OVERWRITE graphTranslation ON basemap_floor TYPE object FLEXIBLE;
 DEFINE FIELD OVERWRITE portals ON basemap_floor TYPE array<object> FLEXIBLE;
 DEFINE FIELD OVERWRITE elements ON basemap_floor TYPE object FLEXIBLE;

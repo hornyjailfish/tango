@@ -13,9 +13,7 @@
 -- (plain file:/ fails allowlist check with \\?\ paths).
 -- Allowlist this exact folder on the Surreal process (Windows `;`-separated):
 --   C:\Users\User\gits\vision\data\bucket
-DEFINE BUCKET IF NOT EXISTS marker_images
-	BACKEND "file:///C:/Users/User/gits/vision/data/bucket?lowercase_paths=true"
-	PERMISSIONS FULL;
+DEFINE BUCKET IF NOT EXISTS marker_images BACKEND "file:///C:/Users/5q/gits/tango/data/bucket/?lowercase_paths=true" PERMISSIONS FULL;
 
 -- Stub for later EE/zone linking (search table not ready yet)
 DEFINE TABLE IF NOT EXISTS zones SCHEMAFULL PERMISSIONS FULL;

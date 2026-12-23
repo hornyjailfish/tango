@@ -4,9 +4,10 @@ import path from 'node:path';
 import { parseMap, parseShops, parseMall, parseCategories } from './index';
 
 const cacheDir = path.resolve('.cache/tango');
+const hasFixtures = fs.existsSync(path.join(cacheDir, 'map.json'));
 const read = (name: string) => JSON.parse(fs.readFileSync(path.join(cacheDir, name), 'utf8'));
 
-describe('live tango fixtures vs adapters', () => {
+describe.skipIf(!hasFixtures)('live tango fixtures vs adapters', () => {
 	it('mall', () => {
 		const r = parseMall(read('mall.json'));
 		expect(r.ok).toBe(true);
